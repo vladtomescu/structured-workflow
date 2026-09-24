@@ -1,0 +1,18 @@
+{
+  "name": "claude-structured-workflow",
+  "owner": {
+    "name": "vladtomescu",
+    "url": "https://github.com/vladtomescu"
+  },
+  "description": "Marketplace for the structured-workflow Claude Code plugin.",
+  "plugins": [
+    {
+      "name": "workflow",
+      "source": "./",
+      "description": "File-backed planning and execution workflow for long, multi-session work, with /workflow:start, /workflow:continue, /workflow:fix and related commands.",
+      "version": "1.0.0",
+      "license": "MIT",
+      "category": "productivity"
+    }
+  ]
+}
