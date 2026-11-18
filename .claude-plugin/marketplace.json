@@ -10,7 +10,7 @@
       "name": "workflow",
       "source": "./",
       "description": "File-backed planning and execution workflow for long, multi-session work, with /workflow:start, /workflow:continue, /workflow:fix and related commands.",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "license": "MIT",
       "category": "productivity"
     }

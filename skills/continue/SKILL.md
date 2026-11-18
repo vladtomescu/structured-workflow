@@ -52,6 +52,10 @@ The full files stay on disk for subagents — the main session loads only the or
 
 Use targeted reads for the partial files (Grep the section headers, then Read with offset/limit) instead of reading them whole.
 
+**Time recovery:** read `.plans/[name]/time.md` (create it when an older plan has none, with no past lines). When its last phase line ends on `start` or `resume`, the previous session stopped without a stamp, for example at a usage limit or a crash. Append `pause <time> stopped` with the newest change time among the plan directory's files, as UTC. The line then waits for its `resume` like any other pause: append `resume <now>` when work on that phase continues.
+
+**Crash recovery:** if `.plans/[name]/done/` holds task markers, a wave run as one Workflow invocation was interrupted. Tick those tasks in `todo.md` first, delete `done/`, then re-run only the wave's unticked tasks.
+
 **Stabilization shortcut:** if `.plans/[name]/handoff.md` exists, implementation is complete — suggest `/workflow:fix [name] <bug>` for bug work, or hydrate only `handoff.md`, `findings.md`, and todo.md (Current State + Stabilization) instead of the slices above.
 
 Selective hydration does not weaken subagent context: the delegation packet passes file paths and each subagent reads the full `prd.md`/`findings.md` in its own context.

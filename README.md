@@ -34,7 +34,7 @@ Execution is delegated. The main session acts as an orchestrator: it dispatches 
 | `/workflow:finish [name]` | Verify completion, optionally archive findings, then delete or archive the plan directory after explicit confirmation. |
 | `/workflow:compact-archive [--dry-run]` | Distill `.plans/findings-archive.md` into gotchas, patterns, warnings and facts; backs up first. |
 
-The method itself is the skill `/workflow:structured-workflow`. The commands load it; you rarely need to call it directly.
+The method itself is the skill `/workflow:structured-workflow`. The commands load it; you rarely need to call it directly. Its `SKILL.md` holds the rules that apply in every phase. Four files under `references/` hold the rules for one phase each, and the orchestrator reads a reference file only when that phase starts.
 
 ## Files under `.plans/<name>/`
 
@@ -46,6 +46,7 @@ The method itself is the skill `/workflow:structured-workflow`. The commands loa
     ├── plan.md                # the task breakdown, grouped into waves
     ├── todo.md                # live execution state
     ├── findings.md            # durable knowledge learned during the work
+    ├── time.md                # estimates and time stamps per phase
     └── handoff.md             # written after the last wave; orientation for fixes
 ```
 
@@ -56,6 +57,17 @@ The method itself is the skill `/workflow:structured-workflow`. The commands loa
 | `todo.md` | Current state, completed tasks with each wave's commit hash, remaining tasks, issues, and later a `## Stabilization` list. The only record of progress. | After every completed task. |
 | `findings.md` | Codebase observations, technical discoveries, decisions made during execution, warnings. Subagents read it before starting so they do not repeat failed approaches. | As soon as something is learned. |
 | `handoff.md` | One page: what was built, file map, how to run and verify, known rough edges. | Once, after the last planned wave. |
+| `time.md` | The PRD estimate, the plan estimate, one estimate per wave, and one line of time stamps per phase. | When a phase starts, pauses, resumes or ends. |
+
+## Time tracking
+
+`time.md` lets you compare the estimates with the time the work took. The orchestrator stamps each phase from the system clock: `start`, `pause <reason>`, `resume` and `end`. A pause for a question counts up to 30 minutes, because you think while it runs. Every other pause counts zero, and so does the wait between phases.
+
+`skills/structured-workflow/scripts/workflow-time.ps1` reads the file and prints the active hours per phase next to the estimates. `/workflow:finish` runs it and appends the totals to `.plans/time-log.jsonl`, which outlives the plan directory.
+
+```text
+pwsh ./skills/structured-workflow/scripts/workflow-time.ps1 -PlanFolder .plans/add-rate-limiting
+```
 
 A plan directory can also hold supporting material of your own, such as design notes or saved workflow scripts; the commands ignore anything they do not know.
 
@@ -104,11 +116,11 @@ git clone https://github.com/vladtomescu/claude-structured-workflow.git
 claude --plugin-dir ./claude-structured-workflow
 ```
 
-Manual copy, without the plugin system: copy `skills/structured-workflow/` to `~/.claude/skills/structured-workflow/`, and copy each of the other `skills/<command>/SKILL.md` files to `~/.claude/commands/workflow/<command>.md`. Nested command folders are namespaced with a colon, so the commands keep the `/workflow:<command>` names. In the copied command files, replace `${CLAUDE_PLUGIN_ROOT}/skills/structured-workflow/SKILL.md` with `~/.claude/skills/structured-workflow/SKILL.md` and `${CLAUDE_PLUGIN_ROOT}/skills/continue/SKILL.md` with `~/.claude/commands/workflow/continue.md`, because that variable is only set for plugins.
+Manual copy, without the plugin system: copy `skills/structured-workflow/` to `~/.claude/skills/structured-workflow/`, and copy each of the other `skills/<command>/SKILL.md` files to `~/.claude/commands/workflow/<command>.md`. Nested command folders are namespaced with a colon, so the commands keep the `/workflow:<command>` names. In the copied command files, replace `${CLAUDE_PLUGIN_ROOT}/skills/structured-workflow` with `~/.claude/skills/structured-workflow` and `${CLAUDE_PLUGIN_ROOT}/skills/continue/SKILL.md` with `~/.claude/commands/workflow/continue.md`, because that variable is only set for plugins.
 
 ### Customizing the method per project
 
-The commands look for `.claude/skills/structured-workflow/SKILL.md` in the project first and use the plugin's copy only if it is missing. Copy the plugin's `SKILL.md` there to change the method for one repository, for example to replace the model-tier rubric or drop the release sequence.
+The commands look for `.claude/skills/structured-workflow/SKILL.md` in the project first and use the plugin's copy only if it is missing. Copy the plugin's whole `skills/structured-workflow/` folder there (`SKILL.md`, `references/` and `scripts/`) to change the method for one repository, for example to replace the model-tier rubric or drop the release sequence.
 
 ## Requirements
 
@@ -116,6 +128,7 @@ The commands look for `.claude/skills/structured-workflow/SKILL.md` in the proje
 - Git, for per-wave commits and the commit hashes recorded in `todo.md`. The plan files themselves do not need to be tracked.
 - Optional: dynamic workflows (the Workflow tool). When available, waves of three or more tasks run as one pipeline; otherwise the orchestrator dispatches subagents in parallel. Workflows may need to be enabled in `/config` on some plans, and your permission mode decides whether each run asks for approval.
 - Optional: plan mode for discovery and PRD drafting, and `AskUserQuestion` for choosing between plans.
+- Optional: PowerShell 7 (`pwsh`) for the time report. Without it, `time.md` is still written and `/workflow:finish` skips the report.
 
 ## Recommended CLAUDE.md snippet
 

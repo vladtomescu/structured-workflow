@@ -28,13 +28,15 @@ Check that `.plans/[name]/` exists. If not, list available plans and ask for cla
 
    a. **Knowledge-base write-back (optional — only if the project's CLAUDE.md names a durable knowledge base, such as architecture notes, ADRs, or a notes vault).** Before archiving findings, scan `findings.md` and the completed work for **durable system facts** that belong there — dependency changes, deployment/topology shifts, new gotchas, corrected misconceptions, decisions + rationale tied to a specific component. For each, propose the matching entry to update, following that knowledge base's own conventions, and apply on the user's approval. The findings archive is a flat log; a knowledge base is the navigable source of truth the next session reads first. Skip silently if the project has none.
 
-   b. Check if `findings.md` contains any entries. If it does, ask the user:
+   b. **Time log (needs PowerShell 7).** Run `pwsh -NoProfile -File ${CLAUDE_PLUGIN_ROOT}/skills/structured-workflow/scripts/workflow-time.ps1 -PlanFolder .plans/[name] -LogFile .plans/time-log.jsonl`. It appends one line with the estimates and the active time, which outlives the plan directory. Show the user the totals. When it reports open or out-of-order phases, show them and ask whether to fix the stamps first. Skip this step when the plan has no `time.md` or `pwsh` is not installed.
+
+   c. Check if `findings.md` contains any entries. If it does, ask the user:
       "This plan's findings.md contains codebase knowledge that may be useful for future work. Would you like me to preserve it by appending its contents to a persistent `.plans/findings-archive.md` file before deleting the plan directory?"
 
-   c. If the user wants to preserve findings, append the contents of `.plans/[name]/findings.md` to `.plans/findings-archive.md` with a header indicating which plan it came from and the date.
+   d. If the user wants to preserve findings, append the contents of `.plans/[name]/findings.md` to `.plans/findings-archive.md` with a header indicating which plan it came from and the date.
 
-   d. **Confirm deletion explicitly before removing anything.** Deleting `.plans/[name]/` removes prd.md, plan.md, todo.md, and handoff.md (if present) — the findings-archive append (step c) only preserves findings.md, not the rest. If the plans root is not under version control, this is unrecoverable. State this and get an explicit "yes, delete" before proceeding. If the user wants the full plan preserved, offer to move the directory to `.plans/_archive/[name]/` instead of deleting it.
+   e. **Confirm deletion explicitly before removing anything.** Deleting `.plans/[name]/` removes prd.md, plan.md, todo.md, time.md, and handoff.md (if present) — the time log (step b) keeps only the totals of time.md and the findings-archive append (step d) only preserves findings.md, not the rest. If the plans root is not under version control, this is unrecoverable. State this and get an explicit "yes, delete" before proceeding. If the user wants the full plan preserved, offer to move the directory to `.plans/_archive/[name]/` instead of deleting it.
 
-   e. Delete the `.plans/[name]/` directory (or move it to `.plans/_archive/[name]/` if the user chose that).
+   f. Delete the `.plans/[name]/` directory (or move it to `.plans/_archive/[name]/` if the user chose that).
 
-   f. Confirm the cleanup is done. If `.plans/` is now empty (except possibly findings-archive.md and `_archive/`), mention that all plans are complete.
+   g. Confirm the cleanup is done. If `.plans/` is now empty (except possibly findings-archive.md and `_archive/`), mention that all plans are complete.

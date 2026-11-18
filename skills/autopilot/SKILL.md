@@ -7,6 +7,8 @@ Execute the remainder of the active structured workflow autonomously, without pa
 
 This command assumes a structured workflow is already active in this session (i.e. the 4 files from `.plans/[name]/` are loaded in context). If not, tell the user to run `/workflow:continue [name]` first, then invoke this command.
 
+Read `references/execution.md` in the structured workflow skill's folder before the first wave. That folder is `.claude/skills/structured-workflow/` if the project overrides the skill, otherwise `${CLAUDE_PLUGIN_ROOT}/skills/structured-workflow/`.
+
 **Path & git note:** the 4 plan files live at `.plans/[name]/`, resolved relative to the directory Claude was launched in. The git guidance below (commit per wave, scoped recovery) applies to the **code changes in your project repo**, not to the plan files — if the plans root is outside the repo or untracked, never `git restore` a plan file.
 
 ## Operating Rules
@@ -30,6 +32,7 @@ Autopilot is where inline execution hurts most — nobody is watching context gr
 - Implementation choices within a task's stated intent (the plan does not spell out every line).
 - Fixing build errors, lint errors, or test failures caused by your own in-progress changes.
 - Committing after each wave per the project's git conventions.
+- Stamp `time.md` per the skill's **Time Tracking** section: a wave line starts at its first dispatch and ends after its verification. A stop to wait for the user writes `pause <time> question`.
 
 ### Stop and wait (only these)
 
@@ -70,7 +73,9 @@ After each wave: one commit that covers the wave's completed work, following the
 
 ### Interruption handling
 
-If the user sends a message mid-autopilot, treat it as a course correction. Stop the current wave cleanly (finish the task in progress if it's within a minute of done; otherwise pause it). Address the user's input. Do NOT silently re-enter autopilot afterward — wait for explicit `/workflow:autopilot` again.
+A status question ("what are you doing?", "how long will this take?") gets a short answer from measured state, and the run continues.
+
+Any other message mid-autopilot is a course correction. When unsure, treat it as a course correction. Stop the current wave cleanly (finish the task in progress if it's within a minute of done; otherwise pause it). Address the user's input. Do NOT silently re-enter autopilot afterward — wait for explicit `/workflow:autopilot` again.
 
 ## On start
 

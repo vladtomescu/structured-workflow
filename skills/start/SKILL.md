@@ -30,7 +30,7 @@ Check if `.plans/[name]/` already exists with workflow files (prd.md, plan.md, t
 
 **If the directory already exists:** This is a resumption. Read `${CLAUDE_PLUGIN_ROOT}/skills/continue/SKILL.md` and follow its procedure for this name from its **Validate** step onward — it handles both complete and partially-created plans. Do not duplicate its logic here.
 
-**If the directory does not exist:** This is a new plan. Create the `.plans/[name]/` directory and wait for the user to describe the task (if they haven't already in a prior message). Then begin the discovery phase as defined in the skill.
+**If the directory does not exist:** This is a new plan. Create the `.plans/[name]/` directory and its `time.md` (format in the skill's **Time Tracking** section), and wait for the user to describe the task (if they haven't already in a prior message). Then begin the discovery phase as defined in the skill, and add its `- Discovery: start <time>` line first.
 
 ## List Active Plans
 

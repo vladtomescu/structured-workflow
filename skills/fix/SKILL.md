@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 Fix a bug or make a small adjustment in a structured workflow whose implementation is complete, WITHOUT hydrating the full four files. This is the stabilization-phase counterpart to `/workflow:continue` — it loads a minimal slice and delegates the fix to a subagent.
 
-For the rules this command relies on (Orchestrator Contract, report contract, Handoff & Stabilization), the structured workflow skill is at `.claude/skills/structured-workflow/SKILL.md` if the project overrides it, otherwise at `${CLAUDE_PLUGIN_ROOT}/skills/structured-workflow/SKILL.md`. Read only the sections you need.
+For the rules this command relies on (Orchestrator Contract, report contract, Handoff & Stabilization), the structured workflow skill is at `.claude/skills/structured-workflow/SKILL.md` if the project overrides it, otherwise at `${CLAUDE_PLUGIN_ROOT}/skills/structured-workflow/SKILL.md`. Its `references/execution.md` and `references/handoff-and-release.md` hold these rules. Read only the sections you need.
 
 Usage: `/workflow:fix [name] <bug description>`
 
@@ -24,7 +24,7 @@ If planned waves are still incomplete (unchecked non-stabilization todos), warn 
 
 ## Procedure per bug
 
-1. Append the bug as a micro-task to `## Stabilization` in `todo.md`, then update `Last updated:`.
+1. Append the bug as a micro-task to `## Stabilization` in `todo.md`, then update `Last updated:`. Add its `- Fix: [bug in a few words]: start <time>` line to `time.md`, and append `end <time>` after step 3.
 2. Dispatch ONE fix agent (faster tier by default, e.g. `sonnet`; stronger tier, e.g. `opus`, for cross-cutting bugs) with:
    - The bug description
    - The plan directory path, with the instruction to read `handoff.md` and `findings.md` — and `prd.md` sections only if needed — in its own context
