@@ -60,14 +60,15 @@ A plan names a tier, never a model. The same plan therefore runs in any harness.
     "prices": { "models": { "claude-sonnet-5-5": { "input": 2, "output": 10, "cacheRead": 0.1 } } }
   },
   "codex": {
-    "tiers": { "fast": "", "standard": "", "strong": "" },
-    "prices": { "models": {} }
+    "tiers": { "fast": "gpt-6-luna", "standard": "gpt-6.2-sol", "strong": "gpt-6.2-astra" },
+    "prices": { "models": { "gpt-6.2-sol": { "input": 2, "output": 10, "cacheRead": 0.1 } } }
   }
 }
 ```
 
 - The orchestrator reads the section of the harness it runs in.
-- The file ships with the `claude` section filled. The `codex` and `opencode` sections are empty.
+- The file ships with the `claude` and `codex` sections filled. The `opencode` section is empty.
+- Your plan may not include every model. Change a tier when your account lacks its model.
 - `/structured-workflow-configure` fills a section. It asks for the models and reads the prices from the provider's price page.
 - A tier with no model uses the harness's default model.
 - `.plans/config.json` replaces the file for one project.
@@ -167,7 +168,7 @@ Copy-Item structured-workflow/skills/* -Destination ~/.claude/skills -Recurse
 | Claude Code | `~/.claude/skills`, or `.claude/skills` in one project |
 | A harness that reads the shared Agent Skills folder | `~/.agents/skills`, or `.agents/skills` in one project |
 
-Check your harness's documentation when it uses another folder. Then run `/structured-workflow-configure` once when your harness is not Claude Code, so that the tiers name its models.
+Check your harness's documentation when it uses another folder. Then run `/structured-workflow-configure` once when your harness is neither Claude Code nor Codex, so that the tiers name its models.
 
 ### Customizing the method per project
 

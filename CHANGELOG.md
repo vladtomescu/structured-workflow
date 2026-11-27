@@ -2,6 +2,11 @@
 
 All notable changes to these skills are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.0.1] - 2026-11-27
+
+### Added
+- The `codex` section of `config.json`: `gpt-6-luna`, `gpt-6.2-sol` and `gpt-6.2-astra` for the three tiers, with the OpenAI list prices.
+
 ## [2.0.0] - 2026-11-27
 
 ### Changed (breaking)
