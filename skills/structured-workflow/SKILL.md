@@ -1,6 +1,6 @@
 ---
 name: structured-workflow
-description: "Four-file development workflow (prd, plan, todo, findings) for big features that need several waves and gates, with a mandatory discovery phase, wave-based parallel execution by subagents, and persistent state tracking. Plans live in .plans/[name]/ directories so several can coexist. Started with /workflow:start and resumed with /workflow:continue."
+description: "Four-file development workflow (prd, plan, todo, findings) for big features that need several waves and gates, with a mandatory discovery phase, wave-based parallel execution and persistent state. Plans live in .plans/[name]/. Load it when a structured workflow is active. Start one with /structured-workflow-start."
 ---
 
 # Structured Development Workflow
@@ -9,13 +9,7 @@ description: "Four-file development workflow (prd, plan, todo, findings) for big
 
 This skill implements a four-file development workflow for any non-trivial task. It ensures thorough planning, clean task decomposition, persistent state tracking, and durable knowledge capture across sessions. Each plan lives in its own directory under `.plans/` so multiple plans can coexist.
 
-**Plans root:** `.plans/` is resolved relative to the directory Claude was launched in (the current working directory). All commands create and look for plan directories at this same `.plans/`, so a plan is visible across the session regardless of which subfolder you happen to be working in. If that root is not under version control, treat the plan files on disk as the only copy.
-
-**Claude Code features used:**
-- **Subagents (Agent tool)** — required. Every plan task is executed by a subagent; the main session orchestrates.
-- **Dynamic workflows (Workflow tool)** — optional. Preferred for waves of 3+ tasks when available; plain parallel subagent dispatch is the fallback.
-- **AskUserQuestion** — optional. Used to pick between several plans; a plain question works too.
-- **Plan mode** — optional. Discovery and PRD drafting are read-only work and fit plan mode well.
+**Plans root:** `.plans/` is resolved relative to the directory the agent was started in (the current working directory). All structured-workflow skills create and look for plan directories at this same `.plans/`, so a plan is visible across the session regardless of which subfolder you happen to be working in. If that root is not under version control, treat the plan files on disk as the only copy.
 
 ## Read by Phase
 
@@ -45,7 +39,7 @@ A sixth file, `time.md`, records the workflow's active time from the moment the 
 
 ## Time Tracking
 
-`time.md` lets the user compare the workflow's estimates with its active time. Create it together with `.plans/[name]/`. `scripts/workflow-time.ps1` in this skill's folder reads it (it needs PowerShell 7). Only the orchestrator writes it.
+`time.md` lets the user compare the workflow's estimates with its active time. Create it together with `.plans/[name]/`. `scripts/workflow-time.ps1` in this skill's folder reads it. Only the orchestrator writes it.
 
 ```
 # Time — [plan-name]
@@ -68,25 +62,46 @@ Estimate (Wave 2): [hours] h
 - **Other pauses count zero:** `stopped` (the user stops the work or the session ends), `usage limit`, `other work`.
 - **A wave is one line.** It starts when its first task is dispatched and ends when its last task is verified. Parallel tasks get no lines of their own, so the wave counts its wall time once.
 - **Between phases nothing counts**, for example the wait before the user says go for the next wave.
-- **Estimates.** At PRD approval, write `Estimate (PRD)` for the whole workflow. At plan approval, write `Estimate (Wave N)` for each wave, then `Estimate (plan)` for the whole workflow: the waves plus discovery, PRD, planning and stabilization. A wave added or split later gets its own estimate line when it enters `plan.md`; the earlier lines stay as they were. An estimate is the user's realistic total hours with AI help, including review, tests and replies. Use the project's estimation convention when its CLAUDE.md or knowledge base names one.
+- **Estimates.** At PRD approval, write `Estimate (PRD)` for the whole workflow. At plan approval, write `Estimate (Wave N)` for each wave, then `Estimate (plan)` for the whole workflow: the waves plus discovery, PRD, planning and stabilization. A wave added or split later gets its own estimate line when it enters `plan.md`; the earlier lines stay as they were. An estimate is the user's realistic total hours with AI help, including review, tests and replies. Use the workspace's estimation convention when one exists, for example `_brain/Conventions/estimation.md`.
 
-## Lock-In
+## Models
 
-The workflow is ACTIVE only when the user has explicitly started or resumed one — via `/workflow:start`, `/workflow:continue`, `/workflow:fix`, or an equivalent statement such as "we're continuing `<name>`". Do not activate it because `.plans/` contains folders; leftover directories are not a signal.
+A plan names a tier, never a model. `config.json` in this skill's folder maps each tier to a model, with one section per harness.
 
-While active:
+| Tier | Use |
+|------|-----|
+| `fast` | Read-only, mechanical work that the orchestrator delegates, such as a file inventory. Never a task that changes code. |
+| `standard` | Implementation with complete instructions. Every verify agent. |
+| `strong` | Judgment work, the wave reviewer and an escalated task. |
 
-- **All work flows through the plan files.** No falling back to ad-hoc fixes or to default plan mode.
-- **Bug reports, compilation errors, and user corrections during wave execution** are plan changes — add them to `plan.md`, fix them, update `todo.md` after each fix, log discoveries in `findings.md`. **After the last planned wave (stabilization phase)**, bugs are micro-tasks in `todo.md`'s `## Stabilization` section instead, handled via `/workflow:fix` — `prd.md`/`plan.md` are not re-hydrated for them.
-- **`todo.md` is updated after every single completed task** — not in batches. Exception: when a wave executes as a single Workflow-tool invocation, the orchestrator updates `todo.md` once per wave from the returned per-task results; the `done/` crash markers cover the wave until then.
-- **After context compaction**, re-read the plan files (todo.md → prd.md → plan.md → findings.md, per the selective hydration in `/workflow:continue`) before resuming execution.
-- **Never silently exit the workflow.** If you think the plan is complete, say so and let the user decide.
+- **Resolve at dispatch.** Read the section of the harness you run in (`claude`, `codex`, `opencode`) and give the subagent the model of the task's tier.
+- **Project override:** `.plans/config.json` replaces the skill's file when it exists. It holds the same sections.
+- **A tier with no model:** use the harness's default model and tell the user once. `/structured-workflow-configure` fills a section.
+- **An older plan** may name a model in `agent:`. Use that model as written.
+
+## Cost Tracking
+
+`scripts/workflow-cost.ps1` in this skill's folder reports what the workflow cost so far. It needs no bookkeeping: the harness already stores the tokens of every reply in its session files, and `time.md` gives the phases.
+
+- **Run it on request:** `pwsh -NoProfile -File <this skill's folder>/scripts/workflow-cost.ps1 -PlanFolder .plans/[name]`. `/structured-workflow-finish` runs it with `-LogFile .plans/cost-log.jsonl`.
+- **What counts:** the sessions of this repo that mention the plan folder, with their subagents. The report splits each phase into subagents and the main session. A reply outside every phase line counts as "Between phases".
+- **What the figure means:** the API list price from the `prices` in `config.json` (see Models). It does not show subscription use. Update the prices when one changes or the script reports a model without a price; `/structured-workflow-configure` does that.
+- **Limits:** the script reads the session files of Claude Code and Codex on this machine. A session of another harness does not count. When two phase lines overlap in time, a reply goes to the one that started later.
+
+## Lock-In While Active
+
+A workflow is active only when the user started or resumed it (`/structured-workflow-start`, `/structured-workflow-continue`, `/structured-workflow-fix`, or an equivalent statement) — never because `.plans/` has folders. While it is active:
+
+- **All work flows through the plan files.** No falling back to the harness's own plan mode or ad-hoc fixes.
+- **Bug reports, compilation errors and user corrections during wave execution are plan changes** — add them to `plan.md`, fix them, update `todo.md` after each fix, log discoveries in `findings.md`. After the last planned wave (stabilization), bugs are micro-tasks in `todo.md`'s `## Stabilization` section, handled via `/structured-workflow-fix`; `prd.md`/`plan.md` are not re-hydrated for them.
+- **`todo.md` is updated after every completed task**, not in batches. Exception: when a wave runs as one pipeline invocation (see `references/execution.md`), the orchestrator updates `todo.md` once per wave from the returned per-task results; the `done/` crash markers cover the wave until then.
+- **Never silently exit the workflow.** If the plan looks complete, say so and let the user decide.
 
 ## Context Management
 
 - **Never hold discoverable knowledge in context.** If you learn something about the codebase, it goes in `findings.md`. If you complete a task, it goes in `todo.md`. Context is for active reasoning, files are for state.
 - **If context is getting heavy**, proactively warn before quality degrades. Suggest a checkpoint: summarize current state, what's left, and what needs to be communicated after compaction to resume cleanly.
-- **End of a wave is a zero-loss clear point.** Once `todo.md` and `findings.md` are updated and the wave is committed, all state is on disk. If context is heavy, offer the user: `/clear` now, then `/workflow:continue [name]` to resume at the next wave.
+- **End of a wave is a zero-loss clear point.** Once `todo.md` and `findings.md` are updated and the wave is committed, all state is on disk. If context is heavy, offer the user: clear the context now (`/clear` in Claude Code), then `/structured-workflow-continue [name]` to resume at the next wave.
 - **On compaction or restart**, read the plan's four files in this order to re-orient: `todo.md` → `prd.md` → `plan.md` → `findings.md`. Do not ask the user to re-explain anything that's already in these files.
 
 ## Error Handling & Adaptation

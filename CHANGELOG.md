@@ -1,6 +1,26 @@
 # Changelog
 
-All notable changes to this plugin are documented here. Versions follow [Semantic Versioning](https://semver.org/). The version in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` must match the latest entry.
+All notable changes to these skills are documented here. Versions follow [Semantic Versioning](https://semver.org/).
+
+## [2.0.0] - 2026-11-27
+
+### Changed (breaking)
+- The repository is now `structured-workflow`. It was `claude-structured-workflow`.
+- The Claude Code plugin packaging is gone. Install the skills by copying the folders under `skills/` into the skills folder of your harness. A copy installed with `/plugin install` gets no more updates.
+- Every command has a new name: `/workflow:start` is now `/structured-workflow-start`, and the others follow the same pattern.
+- A plan names a tier in `agent:`: `fast`, `standard` or `strong`. `config.json` maps each tier to a model per harness. A plan that names a model still works.
+- The skill text names no Claude Code path, tool or command as the only way. A pipeline tool and a question tool are used when the harness has them.
+
+### Added
+- `config.json` in the `structured-workflow` skill: the tiers and the list prices, with one section per harness. `.plans/config.json` replaces it for one project.
+- `/structured-workflow-configure` fills one harness section: the model of each tier and the prices from the provider's price page.
+- Cost tracking: `scripts/workflow-cost.ps1` reports the list-price cost per phase and per model from the session files of Claude Code and Codex. `/structured-workflow-finish` appends the totals to `.plans/cost-log.jsonl`.
+- Task order: a task names the tasks it waits for in `after:`, with the reason. A task without `after:` starts when the wave starts.
+- Follow-ups: review findings that block nothing go to `## Follow-ups` in `plan.md`. `/structured-workflow-finish` asks which ones to keep in `.plans/follow-ups.md`.
+- Checkable findings: the wave reviewer marks a finding that a tool could catch next time and names the mechanism.
+
+### Changed
+- The wave verify agent runs the full test suite once per wave. Implement agents and task verify agents do not run it.
 
 ## [1.1.0] - 2026-11-18
 

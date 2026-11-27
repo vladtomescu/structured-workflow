@@ -20,9 +20,9 @@ Status: Draft | Approved | In Progress | Complete
 - [What should NOT be touched]
 
 ## Standing Constraints & Dead Concepts
-- [Conventions that override agent defaults — e.g. "one baseline migration, edited in place; never add incremental migrations before launch"]
-- [Dead vocabulary: old term → current term (e.g. "customers → accounts"). Never reintroduce a dead concept in code, comments, names, or validation messages]
-- [Never-do list for this plan — e.g. no TODO comments, no wave/plan references in code, no retry wrapper around service X]
+- [Conventions that override agent defaults — e.g. "one baseline FM migration, edited in place; never add incremental migrations pre-launch"]
+- [Dead vocabulary: old term → current term (e.g. "lists → datasets"). Never reintroduce a dead concept in code, comments, names, or validation messages]
+- [Never-do list for this plan — e.g. no TODO comments, no wave/plan references in code, no timeouts in DataService X]
 
 ## User Stories
 1. As a [actor], I want [feature], so that [benefit]
@@ -63,7 +63,7 @@ Status: Draft | Approved | In Progress | Complete
 - If scope needs to change during execution, update the PRD first and get user approval — do not silently expand scope.
 - Every subagent should be able to read the PRD and understand the full context of what we're building without any conversation history.
 - While writing the PRD, mark unresolved assumptions inline as `[NEEDS CLARIFICATION: …]` — never assume silently. Markers become the batched questions at PRD approval and must all be resolved before the PRD is Approved.
-- The User Stories and detailed Requirements sections are contract material for disk, not for context: after PRD approval the main session does not re-load them (`/workflow:continue` hydrates only Overview, Goals, Non-Goals, Standing Constraints & Dead Concepts, and Success Criteria). Subagents read the full PRD from disk; every subagent prompt reminds them the Standing Constraints section is binding.
+- The User Stories and detailed Requirements sections are contract material for disk, not for context: after PRD approval the main session does not re-load them (`/structured-workflow-continue` hydrates only Overview, Goals, Non-Goals, Standing Constraints & Dead Concepts, and Success Criteria). A subagent gets the Standing Constraints section inside its prompt, and reads from disk the Overview, Goals, Non-Goals and the requirements its task names in `satisfies:`.
 
 ## plan: Task Breakdown
 
@@ -92,19 +92,17 @@ Durable decisions that apply across all waves:
 
 Waves are organized as **vertical slices** — each wave delivers a narrow but complete path through all layers (schema, API, logic, UI, tests), not a horizontal slice of one layer. A completed wave should be demoable or verifiable on its own.
 
-### Wave 1 (parallel — no shared files)
-- Task 1: [description] — files: `path/to/file` — done: [runtime check] — agent: [model] — satisfies: [PRD requirement]
-- Task 2: [description] — files: `path/to/file` — done: [runtime check] — agent: [model] — satisfies: [PRD requirement]
+### Wave 1
+- Task 1: [description] — files: `path/to/file` — done: [runtime check] — agent: [standard|strong] — satisfies: [PRD requirement]
+- Task 2: [description] — files: `path/to/other-file` — done: [runtime check] — agent: [standard|strong] — satisfies: [PRD requirement]
+- Task 3: [description] — files: `path/to/file` — done: [runtime check] — agent: [standard|strong] — satisfies: [PRD requirement] — after: Task 1 (shared file `path/to/file`)
 
-### Wave 2 (parallel — depends on Wave 1)
-- Task 3: [description] — files: `path/to/file` — done: [runtime check] — agent: [model] — satisfies: [PRD requirement]
-- Task 4: [description] — files: `path/to/file` — done: [runtime check] — agent: [model] — satisfies: [PRD requirement]
+### Wave 2
+- Task 4: [description] — files: `path/to/file` — done: [runtime check] — agent: [standard|strong] — satisfies: [PRD requirement]
+- Task 5: [description] — files: `path/to/file` — done: [runtime check] — agent: [standard|strong] — satisfies: [PRD requirement] — after: Task 4 (needs the endpoint of Task 4)
 
-### Wave 3 (sequential — integration)
-- Task 5: [description] — files: `path/to/file` — done: [runtime check] — agent: [model] — satisfies: [PRD requirement]
-
-### Release (sequential — only when a versioned/published project is touched)
-- Task 6: Release Sequence steps 1–6 for [project] — files: version file, consumer dependency file — agent: [model] — satisfies: [PRD requirement]
+### Release (only when a versioned/published project is touched)
+- Task 6: Release Sequence steps 1–6 for [project] — files: version file, consumer pin file — agent: strong — satisfies: [PRD requirement]
 
 ### Blocked / Parking Lot
 (tasks that revealed unexpected complexity — revisit after discussion)
@@ -112,25 +110,28 @@ Waves are organized as **vertical slices** — each wave delivers a narrow but c
 
 **Rules:**
 - `plan.md` defines the tasks; it does not track completion. `todo.md` is the sole source of truth for task state — never tick anything off in `plan.md`.
-- Tasks are pre-grouped into waves. Tasks within a wave can run in parallel. Waves run sequentially.
-- Never put tasks that touch the same files in the same wave.
+- Tasks are pre-grouped into waves. Waves run sequentially.
+- **Order tasks, not groups.** Inside a wave, a task with no `after:` starts when the wave starts. A task with `after:` starts when the tasks it names passed their task verify.
+- **Every `after:` gives its reason:** a shared file, or a result the task needs. Order nothing without such a reason, and never group tasks into sequential steps.
+- Two tasks of one wave that touch the same file need an `after:` between them.
 - If a task turns out bigger than expected during execution, split it before continuing — do not let tasks grow silently.
 - Each task links back to a PRD requirement so nothing gets built that wasn't asked for.
 - **Done-conditions must be runtime checks when the change is runtime-observable** ("endpoint returns 200 with expected shape", "page renders the new column") — never "compiles clean". Build success is compile-proof, not run-proof.
-- **Assign the agent model at planning time.** Planning is when scope is clearest — do not defer this decision to execution. The `agent:` value is passed as the subagent's `model` (`sonnet`, `opus`, `haiku`, or `inherit`). The rubric below is the default recommendation; a project can replace it (for example with `inherit` everywhere) as long as the choice is made here, not at dispatch time:
-  - **Faster tier (default `sonnet`)** — implementation whose instructions are complete enough that no judgment is needed (single module, files named, an existing pattern to follow, mechanically checkable done-condition). Also all verify agents.
-  - **Stronger tier (default `opus`)** — judgment work: cross-cutting/integration, open design decisions, unfamiliar subsystems, public-contract or data-integrity surface. Also the wave reviewer and fix agents for cross-cutting bugs.
-  - **Escalate, don't grind:** if a faster-tier task returns `blocked`/`needs-context` twice or fails its verify, re-dispatch the remainder on the stronger tier and log the escalation in `findings.md`.
-  - Avoid the smallest tier (`haiku`) for code-changing tasks unless it has proven itself on this codebase.
+- **Assign the agent tier at planning time.** Planning is when scope is clearest — do not defer this decision to execution. Rubric:
+  - `agent: standard` — default for implementation: instructions complete enough that no judgment is needed (single module, files named, an existing pattern to follow, mechanically checkable done-condition). Also all verify agents.
+  - `agent: strong` — judgment work: cross-cutting/integration, open design decisions, unfamiliar subsystems, public-contract or data-integrity surface. Also the wave reviewer and fix agents for cross-cutting bugs.
+  - **Escalate, don't grind:** if a `standard` task returns `blocked`/`needs-context` twice or fails its verify, re-dispatch the remainder on `strong` and log the escalation in `findings.md`.
+  - Never `fast` for a task that changes code. `fast` is for read-only, mechanical work.
+  - `config.json` maps each tier to a model (see Models in `SKILL.md`).
 
 ## Pre-Execution Checkpoint
 
 After `plan.md` and `todo.md` are finalized and before starting Wave 1:
 
-1. **Verify all four files exist on disk:** `prd.md`, `plan.md`, `todo.md` (populated from the plan), and `findings.md` (at least a stub with its section headers). After the clear, `/workflow:continue` resumes from these files alone, so nothing needed for execution may exist only in conversation history.
+1. **Verify all four files exist on disk:** `prd.md`, `plan.md`, `todo.md` (populated from the plan), and `findings.md` (at least a stub with its section headers). After the clear, `/structured-workflow-continue` resumes from these files alone, so nothing needed for execution may exist only in conversation history.
 2. **Coverage check — both directions:** every task links to a PRD requirement (plan rule), AND every PRD requirement and success criterion is covered by at least one task. An uncovered requirement means the plan is incomplete — fix the plan, or move the item to Non-Goals with user approval.
-3. **Ask the user to clear context.** Say: *"Plan is ready. I recommend clearing context with `/clear` before execution — the plan files have everything I need, and it'll save tokens and keep context clean. After clearing, re-invoke `/workflow:continue [name]` so I reload this skill and the plan files (a clear also unloads this skill). Clear when ready."*
-4. **Do not begin execution until the user responds after clearing** (or explicitly declines to clear). Note that `/clear` is a user action — you cannot run it yourself, and after a real clear you will only resume via `/workflow:continue`.
+3. **Ask the user to clear context.** Say: *"Plan is ready. I recommend clearing the context before execution — the plan files have everything I need, and it'll save tokens and keep context clean. After clearing, re-invoke `/structured-workflow-continue [name]` so I reload this skill and the plan files (a clear also unloads this skill). Clear when ready."*
+4. **Do not begin execution until the user responds after clearing** (or explicitly declines to clear). Note that clearing the context is a user action (`/clear` in Claude Code) — you cannot run it yourself, and after a real clear you will only resume via `/structured-workflow-continue`.
 
 ## todo: Live Execution State
 
@@ -167,6 +168,8 @@ Findings: .plans/[plan-name]/findings.md
 - **Update before any risky operation** (large file changes, dependency modifications, migrations).
 - **Record each wave's commit hash** under `## Completed` when the wave is committed. Recovery after a crash or compaction verifies against `git log` + these hashes — not against completion claims.
 - Keep this file focused on execution state only. Codebase discoveries go in `findings.md`, not here.
+- **`## Current State` holds its three lines only.** Each update replaces them. The history of closed waves lives under `## Completed`.
+- **`## Remaining` holds one line per task:** the number and a title under 100 characters. The task text lives in `plan.md`.
 - **On resumption after crash, compaction, or new session**, read `todo.md` FIRST, then `prd.md`, `plan.md`, and `findings.md`, before doing anything else.
 - **Never rely on context memory for progress state.** If it's not in the file, it didn't happen.
 
@@ -180,6 +183,7 @@ Plan: [plan-name]
 Last updated: [timestamp]
 
 ## Codebase Observations
+### [module or area]
 - [Implicit dependencies discovered between modules]
 - [Undocumented behavior or side effects]
 - [Patterns or conventions found in the existing code]
@@ -202,5 +206,7 @@ Last updated: [timestamp]
 **Rules:**
 - **Write findings to disk immediately when discovered** — do not hold them in context memory.
 - Findings are durable knowledge. They stay relevant after the current task is complete and should be useful for future work on the same codebase.
-- Subagents should read `findings.md` before starting their tasks so they don't re-discover known issues or repeat failed approaches.
-- On plan completion, the `/workflow:finish` command will offer to archive findings into a persistent `findings-archive.md` so knowledge is not lost when the plan is cleaned up.
+- **Order by topic, never by time.** Each fact goes under the `###` heading of its module or area, one line per fact. No heading names a wave, a task or a commit; the wave history lives in `todo.md`.
+- **Search before you add.** Find the heading of the area and extend it. Update a fact that changed; add no second one.
+- A subagent searches `findings.md` for its task's file, class and area names before it starts, and reads the matching sections. So it does not re-discover known issues or repeat failed approaches.
+- On plan completion, the `/structured-workflow-finish` skill will offer to archive findings into a persistent `findings-archive.md` so knowledge is not lost when the plan is cleaned up.
